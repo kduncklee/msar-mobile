@@ -41,6 +41,7 @@ export async function checkPushToken(api: Api): Promise<boolean> {
   }
   catch (error) {
     console.warn('Check push token error:', error);
+    Sentry.captureException(error);
     return false;
   }
 }
@@ -54,5 +55,6 @@ export async function removePushToken(api: Api) {
   }
   catch (error) {
     console.warn('Remove push token error:', error);
+    Sentry.captureException(error);
   }
 }
