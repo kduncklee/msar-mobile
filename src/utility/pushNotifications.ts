@@ -409,7 +409,12 @@ export function usePushNotificationsOuter() {
         // Snapshot already-delivered remote notifications before clearing the badge,
         // since zeroing the badge can clear Notification Center on iOS.
         await iosNotificationDedup.recordDisplayedRemoteNotifications();
-        notifee.setBadgeCount(0).then(() => console.log('Badge count removed'));
+        notifee.setBadgeCount(0)
+          .then(() => console.log('Badge count removed'))
+          .catch((error) => {
+            console.log('Failed to clear badge count:', error);
+            Sentry.captureException(error);
+          });
         storeBadgeCount(0); // Shared state with NSE.
       }
     }
@@ -422,7 +427,12 @@ export function usePushNotificationsOuter() {
     }
 
     if (Platform.OS === 'ios') {
-      iosNotificationDedup.recordDisplayedRemoteNotifications();
+      if (AppState.currentState === 'active') {
+        clearBadgeCount();
+      }
+      else {
+        iosNotificationDedup.recordDisplayedRemoteNotifications();
+      }
     }
 
     let onNotificationOpenedAppUnsubscribe = () => {};
@@ -487,6 +497,15 @@ export function usePushNotificationsInner() {
           // but skip messages that iOS/NSE already delivered prior to opening the app.
           if (Platform.OS === 'ios') {
             const shouldDisplay = await iosNotificationDedup.shouldDisplayForegroundMessage(remoteMessage.messageId);
+            // NSE also runs for foreground pushes and increments badgeCount in shared MMKV.
+            // Reset it while active (after checking Notification Center, before displaying).
+            if (AppState.currentState === 'active') {
+              storeBadgeCount(0);
+              notifee.setBadgeCount(0).catch((error) => {
+                console.log('Failed to clear badge count:', error);
+                Sentry.captureException(error);
+              });
+            }
             if (shouldDisplay) {
               displayNotification(remoteMessage);
             }
