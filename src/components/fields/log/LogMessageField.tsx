@@ -2,7 +2,6 @@ import type { user } from '@/types/user';
 import colors from '@styles/colors';
 import { elements } from '@styles/elements';
 import { getConditionalTimeString } from '@utility/dateHelper';
-import React from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { Autolink, LatLngMatcher } from 'react-native-autolink';
 import useAuth from '@/hooks/useAuth';
@@ -12,6 +11,7 @@ import { isUserSelf, userToString } from '@/types/user';
 
 interface LogMessageFieldProps {
   id: string;
+  messageKey?: string;
   callout_id: number;
   member: user;
   message: string;
@@ -19,7 +19,7 @@ interface LogMessageFieldProps {
   timestamp: Date;
 };
 
-function LogMessageField({ id, callout_id, member, message, status, timestamp }: LogMessageFieldProps) {
+function LogMessageField({ id, messageKey, callout_id, member, message, status, timestamp }: LogMessageFieldProps) {
   const logMutation = useChatOrCalloutLogMutation(callout_id);
   const { username } = useAuth();
 
@@ -28,7 +28,7 @@ function LogMessageField({ id, callout_id, member, message, status, timestamp }:
   const isPublished = !status;
 
   const retrySending = async () => {
-    logMutation.mutate({ id, message, key: Math.random().toString(36).slice(2) });
+    logMutation.mutate({ id, message, key: messageKey ?? Math.random().toString(36).slice(2) });
   };
 
   const contents = (
