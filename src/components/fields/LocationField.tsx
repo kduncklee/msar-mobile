@@ -4,7 +4,6 @@ import colors from '@styles/colors';
 import { elements } from '@styles/elements';
 import { coordinateFromString, nullCoordinate } from '@utility/locationHeler';
 import * as Clipboard from 'expo-clipboard';
-import React from 'react';
 import { Linking, Platform, StyleSheet, Text, View } from 'react-native';
 import MapView, { Marker } from 'react-native-maps';
 import { locationType } from '@/types/enums';

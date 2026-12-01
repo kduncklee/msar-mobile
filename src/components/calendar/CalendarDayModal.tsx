@@ -1,6 +1,6 @@
 import type { event } from '@/types/event';
 import type { patrol } from '@/types/patrol';
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import CalendarEvent from '@/components/calendar/CalendarEvent';
 import CalendarEventModal from '@/components/calendar/CalendarEventModal';
