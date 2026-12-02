@@ -3,7 +3,7 @@ import { playNotificationSound } from '@modules/notification-sound-player';
 import notifee, { EventType } from '@notifee/react-native';
 import messaging from '@react-native-firebase/messaging';
 import * as Sentry from '@sentry/react-native';
-import { getCriticalAlertsVolume, getCriticalForChannel, getIsSnoozing, getSoundForChannel, getSoundOverride, storeBadgeCount, storeCriticalAlertsVolume, storeCriticalForChannel, storeSoundForChannel } from '@storage/mmkv';
+import { getCriticalAlertsVolume, getCriticalForChannel, getHandledIosMessageIds, getIsSnoozing, getSoundForChannel, getSoundOverride, storeBadgeCount, storeCriticalAlertsVolume, storeCriticalForChannel, storeHandledIosMessageIds, storeSoundForChannel } from '@storage/mmkv';
 import msarEventEmitter from '@utility/msarEventEmitter';
 import { queryClient } from '@utility/reactQuery';
 import { Asset } from 'expo-asset';
@@ -16,7 +16,14 @@ import { Api } from '@/remote/api';
 import { prefetchCalloutListQuery, prefetchCalloutLogQuery, prefetchCalloutQuery, prefetchChatLogQuery } from '@/remote/query';
 import { getCredentials, getServer } from '@/storage/storage';
 import { activeTabStatusQuery } from '@/types/calloutSummary';
+import { createIosNotificationDeduplicator, extractRemoteMessageId } from './iosNotificationDedup';
 import { updatePushToken } from './pushNotificationToken';
+
+const iosNotificationDedup = createIosNotificationDeduplicator({
+  getStoredIds: getHandledIosMessageIds,
+  setStoredIds: storeHandledIosMessageIds,
+  getDisplayedNotifications: () => notifee.getDisplayedNotifications(),
+});
 
 const NO_NOTIFICATION = 'none';
 const SILENT = 'silent2'; // 'silent' was already used with default sound.
@@ -376,6 +383,9 @@ export function setupPushNotificationsBackground() {
       if (Platform.OS !== 'ios') { // iOS handled in Notification Service Extenstion
         displayNotification(remoteMessage);
       }
+      else {
+        iosNotificationDedup.markHandled(remoteMessage.messageId);
+      }
 
       const creds = await getCredentials();
       const server = await getServer();
@@ -395,6 +405,9 @@ async function doInitialRedirect() {
   const initialNotification = await notifee.getInitialNotification();
 
   if (initialNotification) {
+    if (Platform.OS === 'ios') {
+      iosNotificationDedup.markHandled(extractRemoteMessageId(initialNotification.notification));
+    }
     console.log('Notification caused application to open', initialNotification.notification);
     console.log('Press action used to open the app', initialNotification.pressAction);
     doRedirect(initialNotification.notification);
@@ -417,9 +430,17 @@ export function usePushNotificationsOuter() {
 
   useEffect(() => {
     console.log('usePushNotifications useEffect');
-    function clearBadgeCount() {
+    async function clearBadgeCount() {
       if (Platform.OS === 'ios') {
-        notifee.setBadgeCount(0).then(() => console.log('Badge count removed'));
+        // Snapshot already-delivered remote notifications before clearing the badge,
+        // since zeroing the badge can clear Notification Center on iOS.
+        await iosNotificationDedup.recordDisplayedRemoteNotifications();
+        notifee.setBadgeCount(0)
+          .then(() => console.log('Badge count removed'))
+          .catch((error) => {
+            console.log('Failed to clear badge count:', error);
+            Sentry.captureException(error);
+          });
         storeBadgeCount(0); // Shared state with NSE.
       }
     }
@@ -431,10 +452,22 @@ export function usePushNotificationsOuter() {
       }
     }
 
+    if (Platform.OS === 'ios') {
+      if (AppState.currentState === 'active') {
+        clearBadgeCount();
+      }
+      else {
+        iosNotificationDedup.recordDisplayedRemoteNotifications();
+      }
+    }
+
     let onNotificationOpenedAppUnsubscribe = () => {};
     try {
       onNotificationOpenedAppUnsubscribe = messaging().onNotificationOpenedApp(async (remoteMessage) => {
         console.log('onNotificationOpenedApp', remoteMessage);
+        if (Platform.OS === 'ios') {
+          iosNotificationDedup.markHandled(remoteMessage.messageId);
+        }
         doRedirect(remoteMessage);
       });
     }
@@ -486,8 +519,29 @@ export function usePushNotificationsInner() {
       onMessageUnsubscribe = messaging().onMessage(
         async (remoteMessage) => {
           console.log('onMessage', remoteMessage);
-          // Display for iOS too: NSE does not run for foreground notifications.
-          displayNotification(remoteMessage);
+          // Display for iOS foreground messages (where RNFB suppresses the native banner),
+          // but skip messages that iOS/NSE already delivered prior to opening the app.
+          if (Platform.OS === 'ios') {
+            const shouldDisplay = await iosNotificationDedup.shouldDisplayForegroundMessage(remoteMessage.messageId);
+            // NSE also runs for foreground pushes and increments badgeCount in shared MMKV.
+            // Reset it while active (after checking Notification Center, before displaying).
+            if (AppState.currentState === 'active') {
+              storeBadgeCount(0);
+              notifee.setBadgeCount(0).catch((error) => {
+                console.log('Failed to clear badge count:', error);
+                Sentry.captureException(error);
+              });
+            }
+            if (shouldDisplay) {
+              displayNotification(remoteMessage);
+            }
+            else {
+              console.log('Skipping duplicate iOS notification:', remoteMessage.messageId);
+            }
+          }
+          else {
+            displayNotification(remoteMessage);
+          }
           prefetch(api, remoteMessage);
         },
       );
