@@ -6,7 +6,7 @@ import Header from '@components/Header';
 import colors, { textColorForBackground } from '@styles/colors';
 import { useQueryClient } from '@tanstack/react-query';
 import _ from 'lodash';
-import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { FlatList, Image, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import UserModal from '@/components/modals/UserModal';
