@@ -1,11 +1,17 @@
 import type { LabelValue } from '../utility/reactForm';
 import type { calloutGetLogResponse, loginResponse, tokenValidationResponse } from './responses';
+import type { accessCode } from '@/types/accessCode';
 import type { callout } from '@/types/callout';
+import type { event } from '@/types/event';
 import type { patrol } from '@/types/patrol';
+import * as Sentry from '@sentry/react-native';
 import * as Application from 'expo-application';
 import { Directory, File, Paths } from 'expo-file-system';
 import { Platform } from 'react-native';
+import { accessCodeFromResponse } from '@/types/accessCode';
 import { calloutFromResponse } from '@/types/callout';
+import { eventFromResponse, eventToRequest } from '@/types/event';
+import { patrolToRequest } from '@/types/patrol';
 
 const scv_server: string = 'https://app.scvrescue.com';
 const countywide_server: string = 'https://countywide.app.malibusarhours.org';
@@ -18,6 +24,15 @@ const prod_server: string = 'https://app.malibusarhours.org';
 interface Server extends LabelValue {
   logo: any;
 };
+
+export interface UploadFileInput {
+  uri: string;
+  name?: string | null;
+  type?: string | null;
+  mimeType?: string | null;
+  size?: number;
+  file?: Blob;
+}
 
 export const server_choices: Server[] = [
   { label: 'Malibu', value: 'prod', logo: require('@assets/logos/msar.png') },
@@ -96,12 +111,16 @@ export class Api {
     return `${this.#server()}/api/callouts/`;
   }
 
+  #accessCodesEndpoint(): string {
+    return `${this.#server()}/api/access_codes/`;
+  }
+
   #chatEndpoint(): string {
     return `${this.#server()}/api/announcement/log/`;
   }
 
   #eventsEndpoint(): string {
-    return `${this.#server()}/api/events/?is_operation=false`;
+    return `${this.#server()}/api/events/`;
   }
 
   #patrolsEndpoint(): string {
@@ -144,12 +163,15 @@ export class Api {
   }
 
   async #fetchWithCredentials(url: string, method: string = 'GET', body?: any, contentType?: string): Promise<any> {
+    const headers: Record<string, string> = {
+      Authorization: this.#authorizationHeader(),
+    };
+    if (!(body instanceof FormData)) {
+      headers['Content-Type'] = contentType || 'application/json';
+    }
     const options = {
       method,
-      headers: {
-        'Authorization': this.#authorizationHeader(),
-        'Content-Type': contentType || 'application/json',
-      },
+      headers,
       body: body || null,
     };
     const response = await fetch(url, options);
@@ -184,28 +206,42 @@ export class Api {
   }
 
   async #apiGetToken(username: string, password: string): Promise<loginResponse> {
-    return fetch(this.#tokenEndpoint(), {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({
-        username,
-        password,
-      }),
-    })
-      .then(response => response.json())
-      .then((data) => {
-        return data;
-      })
-      .catch((error) => {
-        console.log(error);
+    try {
+      const response = await fetch(this.#tokenEndpoint(), {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          username,
+          password,
+        }),
+      });
+
+      const rawText = await response.text();
+      console.log('[LOGIN DEBUG] Status:', response.status);
+      console.log('[LOGIN DEBUG] Raw Response Body:', rawText);
+
+      try {
+        return JSON.parse(rawText);
+      }
+      catch (e) {
+        console.log('[LOGIN DEBUG] Failed to parse response as JSON:', e);
         return {
           non_field_errors: [
-            'Server Error',
+            `Server returned HTTP ${response.status}: ${rawText.substring(0, 150)}`,
           ],
         };
-      });
+      }
+    }
+    catch (error: any) {
+      console.log('[LOGIN DEBUG] Fetch Error:', error);
+      return {
+        non_field_errors: [
+          `Network Error: ${error.message}`,
+        ],
+      };
+    }
   }
 
   async apiValidateToken(): Promise<tokenValidationResponse> {
@@ -302,23 +338,58 @@ export class Api {
     return this.#apiGetLogResponseFromUrl(this.#chatEndpoint(), pageParam);
   }
 
-  async #apiPostLogFromUrl(url: string, message: string): Promise<any> {
+  async #apiPostLogFromUrl(url: string, message: string, key: string): Promise<any> {
     return this.#fetchJsonWithCredentials(url, 'POST', {
       type: 'message',
       message,
+      key,
     });
   }
 
-  async apiPostCalloutLog(id: number, message: string): Promise<any> {
-    return this.#apiPostLogFromUrl(`${this.#calloutsEndpoint() + id}/log/`, message);
+  async apiPostCalloutLog(id: number, message: string, key: string): Promise<any> {
+    return this.#apiPostLogFromUrl(`${this.#calloutsEndpoint() + id}/log/`, message, key);
   }
 
-  async apiPostChatLog(message: string): Promise<any> {
-    return this.#apiPostLogFromUrl(this.#chatEndpoint(), message);
+  async apiPostChatLog(message: string, key: string): Promise<any> {
+    return this.#apiPostLogFromUrl(this.#chatEndpoint(), message, key);
   }
 
   async apiGetEvents(args: string): Promise<any> {
-    return this.#fetchJsonWithCredentials(this.#eventsEndpoint() + args);
+    const query = args ? (args.startsWith('?') ? args : `?is_operation=false${args}`) : '?is_operation=false';
+    return this.#fetchJsonWithCredentials(this.#eventsEndpoint() + query);
+  }
+
+  async apiGetEvent(id: number): Promise<event> {
+    return this.#fetchJsonWithCredentials(`${this.#eventsEndpoint()}${id}/`).then((data) => {
+      return eventFromResponse(data);
+    });
+  }
+
+  async apiCreateEvent(eventData: event): Promise<any> {
+    return this.#fetchJsonWithCredentials(this.#eventsEndpoint(), 'POST', eventToRequest(eventData));
+  }
+
+  async apiUpdateEvent(id: number, eventData: event): Promise<any> {
+    return this.#fetchJsonWithCredentials(
+      `${this.#eventsEndpoint()}${id}/`,
+      'PUT',
+      eventToRequest(eventData),
+    );
+  }
+
+  async apiRemoveEvent(id: number): Promise<any> {
+    try {
+      const data = await this.#fetchWithCredentials(
+        `${this.#eventsEndpoint()}${id}/`,
+        'DELETE',
+      );
+      console.log(`removed event: ${JSON.stringify(data)}`);
+      return data;
+    }
+    catch (error: any) {
+      console.log(error);
+      Sentry.captureException(error);
+    }
   }
 
   async apiGetPatrols(args: string): Promise<any> {
@@ -326,14 +397,14 @@ export class Api {
   }
 
   async apiCreatePatrol(patrol: patrol): Promise<any> {
-    return this.#fetchJsonWithCredentials(this.#patrolsEndpoint(), 'POST', patrol);
+    return this.#fetchJsonWithCredentials(this.#patrolsEndpoint(), 'POST', patrolToRequest(patrol));
   }
 
   async apiUpdatePatrol(id: number, patrol: patrol): Promise<any> {
     return this.#fetchJsonWithCredentials(
       `${(this.#patrolsEndpoint()) + id}/`,
       'PUT',
-      patrol,
+      patrolToRequest(patrol),
     );
   }
 
@@ -345,8 +416,9 @@ export class Api {
       );
       console.log(`removed patrol: ${JSON.stringify(data)}`);
     }
-    catch (error) {
+    catch (error: any) {
       console.log(error);
+      Sentry.captureException(error);
       // eslint-disable-next-line no-alert
       alert(`Error removing patrol: ${(error as any).message}`);
     }
@@ -441,11 +513,25 @@ export class Api {
     );
   }
 
-  async apiUploadFile(file, id: string) {
+  async apiUploadFile(file: UploadFileInput | Blob, id: string) {
     const body = new FormData();
-    body.append('file', file);
+    if (file instanceof Blob) {
+      body.append('file', file);
+    }
+    else if (file.file instanceof Blob) {
+      body.append('file', file.file, file.name || undefined);
+    }
+    else {
+      const expoFile = new File(file.uri);
+      const formDataFile = {
+        name: file.name || expoFile.name,
+        type: file.type || file.mimeType || expoFile.type || 'application/octet-stream',
+        bytes: () => expoFile.bytes(),
+      };
+      body.append('file', formDataFile as unknown as Blob);
+    }
     body.append('event', id);
-    return this.#fetchWithCredentials(this.#filesEndpoint(), 'POST', body, 'multipart/form-data');
+    return this.#fetchWithCredentials(this.#filesEndpoint(), 'POST', body);
   }
 
   #apiGetDownloadFileUrl(id: number) {
@@ -469,5 +555,31 @@ export class Api {
       // eslint-disable-next-line no-alert
       alert(`Error removing file: ${(error as any).message}`);
     }
+  }
+
+  async apiGetAccessCodes(): Promise<accessCode[]> {
+    return this.#fetchJsonWithCredentials(this.#accessCodesEndpoint()).then((data) => {
+      const results = Array.isArray(data) ? data : (data.results ?? []);
+      return results.map(accessCodeFromResponse);
+    });
+  }
+
+  async apiCreateAccessCode(code: accessCode): Promise<accessCode> {
+    return this.#fetchJsonWithCredentials(this.#accessCodesEndpoint(), 'POST', code).then(accessCodeFromResponse);
+  }
+
+  async apiUpdateAccessCode(id: number, code: accessCode): Promise<accessCode> {
+    return this.#fetchJsonWithCredentials(
+      `${this.#accessCodesEndpoint() + id}/`,
+      'PUT',
+      code,
+    ).then(accessCodeFromResponse);
+  }
+
+  async apiRemoveAccessCode(id: number) {
+    return this.#fetchWithCredentials(
+      `${this.#accessCodesEndpoint() + id}/`,
+      'DELETE',
+    );
   }
 }

@@ -1,5 +1,6 @@
 import type { geocodeAddressResponse } from '@remote/responses';
 import type { location } from '@/types/location';
+import * as Sentry from '@sentry/react-native';
 import { GoogleAPIKey } from '@utility/constants';
 
 const geocodingEndpoint = 'https://maps.googleapis.com/maps/api/geocode/json?address=';
@@ -49,6 +50,7 @@ export async function geocodeAddress(address: string): Promise<geocodeAddressRes
 
 export async function reverseGeocodeCoordinates(lat: number, lon: number): Promise<string | null> {
   if ((lat === 0 && lon === 0) || !GoogleAPIKey || GoogleAPIKey === 'YOUR_GOOGLE_MAPS_API_KEY_HERE') {
+    console.log('Skipping reverseGeocodeCoordinates of ', lat, lon);
     return null;
   }
   const reverseGeocodingEndpoint = `https://maps.googleapis.com/maps/api/geocode/json?latlng=${lat},${lon}${keyParam}`;
@@ -58,10 +60,15 @@ export async function reverseGeocodeCoordinates(lat: number, lon: number): Promi
     if (data.status === 'OK' && data.results && data.results.length > 0) {
       return data.results[0].formatted_address;
     }
+    else {
+      console.log('Error on reverseGeocodeCoordinates', data);
+      Sentry.captureMessage('reverseGeocodeCoordinates error', { extra: data });
+    }
     return null;
   }
   catch (error) {
     console.log('Reverse geocode error:', error);
+    Sentry.captureException(error);
     return null;
   }
 }

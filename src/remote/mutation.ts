@@ -1,10 +1,13 @@
+import type { QueryKey } from '@tanstack/react-query';
+import type { accessCode } from '@/types/accessCode';
 import type { callout } from '@/types/callout';
+import type { event } from '@/types/event';
 import type { patrol } from '@/types/patrol';
 import * as Sentry from '@sentry/react-native';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import Toast from 'react-native-root-toast';
 import useAuth from '@/hooks/useAuth';
-import { invalidatePatrolListQuery } from '@/remote/query';
+import { invalidateAccessCodeListQuery, invalidateEventListQuery, invalidatePatrolListQuery } from '@/remote/query';
 import { logStatusType, logType } from '@/types/enums';
 import { logEntryFromRespsonse } from '@/types/logEntry';
 import { messageSuccessNotification } from '@/utility/pushNotifications';
@@ -18,6 +21,12 @@ export function useCalloutCreateMutation() {
   const { api } = useAuth();
   return useMutation({
     mutationFn: (callout: callout) => api.apiCreateCallout(callout),
+    onError: (error, _variables, _context) => {
+      Sentry.captureException(error);
+      Toast.show(`Unable to create callout: ${error.message}`, {
+        duration: Toast.durations.LONG,
+      });
+    },
   });
 }
 
@@ -26,6 +35,65 @@ export function useCalloutUpdateMutation() {
   return useMutation({
     mutationFn: ({ idInt, callout }: { idInt: number; callout: callout }) =>
       api.apiUpdateCallout(idInt, callout),
+    onError: (error, _variables, _context) => {
+      Sentry.captureException(error);
+      Toast.show(`Unable to update callout: ${error.message}`, {
+        duration: Toast.durations.LONG,
+      });
+    },
+  });
+}
+
+/// /// Access Code Mutations
+export function useAccessCodeCreateMutation() {
+  const { api } = useAuth();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (code: accessCode) => api.apiCreateAccessCode(code),
+    onSuccess: () => {
+      invalidateAccessCodeListQuery(queryClient);
+    },
+    onError: (error: any) => {
+      Sentry.captureException(error);
+      Toast.show(`Unable to create access code: ${error.message}`, {
+        duration: Toast.durations.LONG,
+      });
+    },
+  });
+}
+
+export function useAccessCodeUpdateMutation() {
+  const { api } = useAuth();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ idInt, code }: { idInt: number; code: accessCode }) =>
+      api.apiUpdateAccessCode(idInt, code),
+    onSuccess: () => {
+      invalidateAccessCodeListQuery(queryClient);
+    },
+    onError: (error: any) => {
+      Sentry.captureException(error);
+      Toast.show(`Unable to update access code: ${error.message}`, {
+        duration: Toast.durations.LONG,
+      });
+    },
+  });
+}
+
+export function useAccessCodeDeleteMutation() {
+  const { api } = useAuth();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (idInt: number) => api.apiRemoveAccessCode(idInt),
+    onSuccess: () => {
+      invalidateAccessCodeListQuery(queryClient);
+    },
+    onError: (error: any) => {
+      Sentry.captureException(error);
+      Toast.show(`Unable to delete access code: ${error.message}`, {
+        duration: Toast.durations.LONG,
+      });
+    },
   });
 }
 
@@ -85,18 +153,74 @@ export function usePatrolRemoveMutation() {
   });
 }
 
+/// /// Event Mutations
+export function useEventCreateMutation() {
+  const { api } = useAuth();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (eventData: event) => api.apiCreateEvent(eventData),
+    onSuccess: (data, _variables, _context) => {
+      console.log('event created', data);
+      invalidateEventListQuery(queryClient);
+    },
+    onError: (error: any, _variables, _context) => {
+      Sentry.captureException(error);
+      Toast.show(`Unable to create event: ${error.message}`, {
+        duration: Toast.durations.LONG,
+      });
+    },
+  });
+}
+
+export function useEventUpdateMutation() {
+  const { api } = useAuth();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ idInt, event }: { idInt: number; event: event }) =>
+      api.apiUpdateEvent(idInt, event),
+    onSuccess: (data, _variables, _context) => {
+      console.log('event updated', data);
+      invalidateEventListQuery(queryClient);
+    },
+    onError: (error: any, _variables, _context) => {
+      Sentry.captureException(error);
+      Toast.show(`Unable to update event: ${error.message}`, {
+        duration: Toast.durations.LONG,
+      });
+    },
+  });
+}
+
+export function useEventRemoveMutation() {
+  const { api } = useAuth();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (idInt: number) => api.apiRemoveEvent(idInt),
+    onSuccess: (data, _variables, _context) => {
+      console.log('event deleted', data);
+      invalidateEventListQuery(queryClient);
+    },
+    onError: (error: any, _variables, _context) => {
+      Sentry.captureException(error);
+      Toast.show(`Unable to delete event: ${error.message}`, {
+        duration: Toast.durations.LONG,
+      });
+    },
+  });
+}
+
 /// /// Chat / Callout Log Mutations
 // Combination hook needed for shared component.
 export function useChatOrCalloutLogMutation(idInt?: number) {
   const { api } = useAuth();
-  let mutationFn;
-  let queryKey;
+  let mutationFn: (message: string, key: string) => Promise<any>;
+  let queryKey: QueryKey;
   if (idInt) { // CalloutLog
-    mutationFn = (message: string) => api.apiPostCalloutLog(idInt, message);
+    mutationFn = (message: string, key: string) => api.apiPostCalloutLog(idInt, message, key);
     queryKey = ['calloutLog', idInt];
   }
   else { // Chat
-    mutationFn = (message: string) => api.apiPostChatLog(message);
+    mutationFn = (message: string, key: string) => api.apiPostChatLog(message, key);
     queryKey = ['chat'];
   }
   return useLogMutation(mutationFn, queryKey);
@@ -108,13 +232,17 @@ export function useChatLogMutation() {
   return useChatOrCalloutLogMutation(undefined);
 }
 
-export function useLogMutation(mutationFn, queryKey) {
+export function useLogMutation(
+  mutationFn: (message: string, key: string) => Promise<any>,
+  queryKey: QueryKey,
+) {
   const queryClient = useQueryClient();
   const { username } = useAuth();
 
   interface LogVariables {
     id?: string;
     message: string;
+    key: string;
   };
 
   const updateItem = (prev, id, replacement) => {
@@ -143,7 +271,7 @@ export function useLogMutation(mutationFn, queryKey) {
   };
 
   return useMutation({
-    mutationFn: async (variables: LogVariables) => mutationFn(variables.message),
+    mutationFn: async (variables: LogVariables) => mutationFn(variables.message, variables.key),
 
     onMutate: async (variables) => {
       // Cancel current queries for the message list
@@ -161,6 +289,7 @@ export function useLogMutation(mutationFn, queryKey) {
       // Create optimistic message
       const optimistic = {
         id,
+        key: variables.key,
         type: logType.MESSAGE,
         member: { username },
         message: variables.message,
@@ -198,7 +327,8 @@ export function useLogMutation(mutationFn, queryKey) {
       messageSuccessNotification(result.message);
     },
 
-    onError: (_error, _variables, context) => {
+    onError: (error, _variables, context) => {
+      Sentry.captureException(error);
       // Remove optimistic message from the list
       queryClient.setQueryData(queryKey, (old) => {
         console.log('e id, old', context?.id, old);

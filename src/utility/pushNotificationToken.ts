@@ -2,15 +2,17 @@ import type { Api } from '@/remote/api';
 import messaging from '@react-native-firebase/messaging';
 import * as Sentry from '@sentry/react-native';
 
-async function getPushToken(): Promise<string | null> {
+async function getPushToken(): Promise<string> {
   try {
     return await messaging().getToken();
   }
-  catch (error) {
-    // dev mode fallback
-    console.warn('Firebase Messaging token error:', error);
+  catch (error: any) {
+    console.log('[PUSH TOKEN] Firebase token unavailable:', error?.message ?? error);
     Sentry.captureException(error);
-    return null;
+    if (__DEV__) {
+      return 'dev-dummy-push-token-12345';
+    }
+    return '';
   }
 }
 

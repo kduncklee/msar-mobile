@@ -12,8 +12,11 @@
       "@remote/*": ["./remote/*"],
       "@storage/*": ["./storage/*"],
       "@styles/*": ["./styles/*"],
-      "@utility/*": ["./utility/*"]
+      "@utility/*": ["./utility/*"],
+      "*": ["./*"]
     },
+    "types": ["jest"],
+    "strict": false,
     "strictNullChecks": false,
     "noImplicitAny": false,
     "skipLibCheck": true
