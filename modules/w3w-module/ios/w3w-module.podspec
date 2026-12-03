@@ -5,7 +5,7 @@ Pod::Spec.new do |s|
   s.description    = 'Expo Module bridging what3words offline engine to React Native'
   s.author         = 'MSAR'
   s.homepage       = 'https://github.com/r07malibusar/msar-mobile'
-  s.platform       = :ios, '15.1'
+  s.platform       = :ios, '16.4'
   s.source         = { :path => '.' }
   s.source_files   = '*.{swift,m}'
 

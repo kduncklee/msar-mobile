@@ -53,10 +53,10 @@
           },
           "ios": {
             "useFrameworks": "static",
-            "deploymentTarget": "15.1",
+            "deploymentTarget": "16.4",
             "forceStaticLinking": ["RNFBApp", "RNFBMessaging"],
             // temporary workaround: https://github.com/expo/expo/issues/39607
-            "buildReactNativeFromSource": true
+            "buildReactNativeFromSource": false
           }
         }
       ],

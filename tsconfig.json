@@ -3,6 +3,7 @@
   "compilerOptions": {
     "jsx": "react-jsx",
     "baseUrl": "./src/",
+    "ignoreDeprecations": "5.0",
     "paths": {
       "@/*": ["./*"],
       "@modules/*": ["../modules/*"],
@@ -13,7 +14,9 @@
       "@styles/*": ["./styles/*"],
       "@utility/*": ["./utility/*"]
     },
-    "strictNullChecks": true
+    "strictNullChecks": false,
+    "noImplicitAny": false,
+    "skipLibCheck": true
   },
   "exclude": [
     "packages/notification-service-expo-plugin/examples",

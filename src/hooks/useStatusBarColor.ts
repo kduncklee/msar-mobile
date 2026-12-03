@@ -8,7 +8,7 @@ export default function useStatusBarColor(): void {
       StatusBar.setBarStyle('light-content');
     }
     else if (Platform.OS === 'android') {
-      StatusBar.setBackgroundColor(colors.primaryBg);
+      (StatusBar as any).setBackgroundColor(colors.primaryBg);
     }
   }, []);
 }

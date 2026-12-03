@@ -1,10 +1,9 @@
-import type { ReturnKeyType, TextInputProps } from 'react-native';
+import type { ReturnKeyTypeOptions, TextInputProps } from 'react-native';
 import type { IconName } from '@/utility/icon';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import colors from '@styles/colors';
 import { elements } from '@styles/elements';
 import { useStore } from '@tanstack/react-form';
-import React from 'react';
 import { Keyboard, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { useFieldContext } from '@/hooks/formContext';
 
@@ -13,7 +12,7 @@ interface FormTextInputProps extends TextInputProps {
   icon?: IconName;
   placeholder?: string;
   rightButton?: IconName;
-  returnKey?: ReturnKeyType;
+  returnKey?: ReturnKeyTypeOptions;
   onSubmit?: () => void;
   onRightPress?: (value: any) => void;
 };
@@ -29,7 +28,7 @@ function FormTextInput({ title, placeholder, icon, rightButton, onRightPress, re
     }
   };
 
-  let returnKeyType: ReturnKeyType = 'done';
+  let returnKeyType: ReturnKeyTypeOptions = 'done';
   if (returnKey != null) {
     returnKeyType = returnKey;
   }

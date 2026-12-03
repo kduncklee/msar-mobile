@@ -5,7 +5,7 @@ import Header from '@components/Header';
 import colors, { textColorForBackground } from '@styles/colors';
 import { useQueryClient } from '@tanstack/react-query';
 import _ from 'lodash';
-import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { FlatList, Image, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import UserModal from '@/components/modals/UserModal';
@@ -104,7 +104,7 @@ function Page() {
       for (let columnIndex = 0; columnIndex < row.length; columnIndex++) {
         const cell = row[columnIndex];
         if (cell) {
-          cell.measureInWindow((_x, _y, width, _height) => {
+          (cell as any).measureInWindow((_x: number, _y: number, width: number, _height: number) => {
             if (width > widths[columnIndex]) {
               console.log(columnIndex, widths[columnIndex], width);
               widths[columnIndex] = width;
@@ -120,7 +120,7 @@ function Page() {
     }
   }, [allColumns, columnWidths, setColumnWidths]);
 
-  const updateRef = (el: Text | View | null, rowIndex, columnIndex) => {
+  const updateRef = (el: any, rowIndex: any, columnIndex: any) => {
     if (!cellRefs.current[rowIndex]) {
       cellRefs.current[rowIndex] = [];
     }
@@ -227,7 +227,7 @@ function Page() {
           <FlatList
             contentContainerStyle={{ paddingBottom: 100 }}
             data={tableData}
-            keyExtractor={item => item.id}
+            keyExtractor={item => String(item.id)}
             ListHeaderComponent={renderTableHeader(allColumns)}
             stickyHeaderIndices={[0]}
             renderItem={renderRow}

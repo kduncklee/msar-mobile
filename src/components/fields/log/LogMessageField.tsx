@@ -2,7 +2,6 @@ import type { user } from '@/types/user';
 import colors from '@styles/colors';
 import { elements } from '@styles/elements';
 import { getConditionalTimeString } from '@utility/dateHelper';
-import React from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import GeoLocationText from '@/components/fields/GeoLocationText';
 import useAuth from '@/hooks/useAuth';

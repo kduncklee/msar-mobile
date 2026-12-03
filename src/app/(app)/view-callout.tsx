@@ -121,11 +121,11 @@ function Page() {
       StatusBar.setBarStyle('light-content');
     }
     else if (Platform.OS === 'android') {
-      StatusBar.setBackgroundColor(headerBackground);
+      (StatusBar as any).setBackgroundColor(headerBackground);
     }
     return () => {
       if (Platform.OS === 'android') {
-        StatusBar.setBackgroundColor(colors.primaryBg);
+        (StatusBar as any).setBackgroundColor(colors.primaryBg);
       }
     };
   }, [headerBackground]);

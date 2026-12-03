@@ -4,7 +4,6 @@ import colors from '@styles/colors';
 import { elements } from '@styles/elements';
 import { coordinateFromString, nullCoordinate } from '@utility/locationHeler';
 import * as Clipboard from 'expo-clipboard';
-import React from 'react';
 import { Linking, Platform, StyleSheet, View } from 'react-native';
 import MapView, { Marker } from 'react-native-maps';
 import GeoLocationText from '@/components/fields/GeoLocationText';

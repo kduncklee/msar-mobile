@@ -28,7 +28,7 @@ const COMMON_DOMAIN_TLDS = new Set([
 
 // Regex patterns
 const W3W_REGEX = /(?:\/\/\/|w3w[./]|w3w:|\b)([a-z]{2,})\.([a-z]{2,})\.([a-z]{2,})\b/gi;
-const DECIMAL_GPS_REGEX = /\b([-+]?(?:[0-8]?\d\.\d{3,}|90\.0+))[, ]+([-+]?(?:1[0-7]\d|\d)\.\d{3,}|180\.0+)\b/g;
+const DECIMAL_GPS_REGEX = /\b([NS]?[-+]?(?:90(?:\.0+)?|[0-8]?\d(?:\.\d+)?)\b°?[NS]?)[, ]+([EW]?[-+]?(?:180(?:\.0+)?|(?:1[0-7]\d|\d{1,2})(?:\.\d+)?)\b°?[EW]?)/gi;
 const DDM_GPS_REGEX = /\b([NS]?\d{1,2}°?\d{1,2}\.\d+'?[NS]?)[, ]+([EW]?\d{1,3}°?\d{1,2}\.\d+'?[EW]?)\b/gi;
 const US_PHONE_REGEX = /(?:\+?1[-. ]?)?\(?([2-9]\d{2})\)?[-. ]?(\d{3})[-. ]?(\d{4})\b/g;
 const EMAIL_REGEX = /\b[\w.%+-]+@[\w.-]+\.[A-Z]{2,}\b/gi;
@@ -113,8 +113,18 @@ export function parseGeoPoints(input: string): TextToken[] {
   match = decRegexCopy.exec(input);
   while (match != null) {
     const rawText = match[0];
-    const lat = Number.parseFloat(match[1]);
-    const lon = Number.parseFloat(match[2]);
+    const latStr = match[1];
+    const lonStr = match[2];
+
+    let lat = Number.parseFloat(latStr.replace(/[^0-9.-]/g, ''));
+    let lon = Number.parseFloat(lonStr.replace(/[^0-9.-]/g, ''));
+
+    if (/S/i.test(latStr)) {
+      lat = -Math.abs(lat);
+    }
+    if (/W/i.test(lonStr)) {
+      lon = -Math.abs(lon);
+    }
 
     if (!Number.isNaN(lat) && !Number.isNaN(lon) && Math.abs(lat) <= 90 && Math.abs(lon) <= 180) {
       matches.push({
