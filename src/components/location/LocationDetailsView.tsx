@@ -23,6 +23,7 @@ export default function LocationDetailsView({
   const [lat, setLat] = useState<number>(geoPoint?.latitude ?? 0);
   const [lon, setLon] = useState<number>(geoPoint?.longitude ?? 0);
   const [w3w, setW3w] = useState<string>(geoPoint?.w3wWords ?? '');
+  const [w3wSource, setW3wSource] = useState<'local' | 'online' | 'failed' | undefined>(geoPoint?.w3wSource);
   const [placeInfo, setPlaceInfo] = useState<string | null>(null);
   const [loading, setLoading] = useState<boolean>(false);
 
@@ -41,6 +42,7 @@ export default function LocationDetailsView({
       if (isMounted) {
         setLoading(true);
         setPlaceInfo(null);
+        setW3wSource(geoPoint.w3wSource);
       }
 
       // If clicked What3Words link -> convert to coordinates
@@ -50,21 +52,33 @@ export default function LocationDetailsView({
           currentLat = coords.latitude;
           currentLon = coords.longitude;
           currentW3W = coords.words;
+          if (isMounted) {
+            setW3wSource(coords.source);
+          }
+        }
+        else if (isMounted) {
+          setW3wSource('failed');
         }
       }
 
       // If clicked GPS link -> convert to What3Words address if missing
       if (!currentW3W && currentLat !== 0 && currentLon !== 0) {
-        const words = await convertCoordinatesToW3W(currentLat, currentLon);
-        if (words) {
-          currentW3W = words;
+        const result = await convertCoordinatesToW3W(currentLat, currentLon);
+        if (result) {
+          currentW3W = result.words;
+          if (isMounted) {
+            setW3wSource(result.source);
+          }
+        }
+        else if (isMounted) {
+          setW3wSource('failed');
         }
       }
 
       if (isMounted) {
         setLat(currentLat);
         setLon(currentLon);
-        setW3w(currentW3W || '///(offline w3w-data engine)');
+        setW3w(currentW3W || '///(conversion unavailable)');
       }
 
       // Reverse geocode place details
@@ -110,7 +124,21 @@ export default function LocationDetailsView({
           <View style={styles.cardTitleRow}>
             <Text style={styles.w3wIcon}>{w3wPrefix}</Text>
             <Text style={styles.cardTitle}>What3Words</Text>
+
+            {(w3wSource === 'local' || w3wSource === 'online') && (
+              <View style={styles.sourceBadge}>
+                <View style={[styles.sourceDot, { backgroundColor: '#47C39A' }]} />
+              </View>
+            )}
+
+            {w3wSource === 'failed' && (
+              <View style={styles.sourceBadge}>
+                <View style={[styles.sourceDot, { backgroundColor: colors.red }]} />
+                <Text style={styles.sourceText}>Failed</Text>
+              </View>
+            )}
           </View>
+
           <TouchableOpacity
             style={styles.copyButton}
             onPress={() => copyToClipboard(w3w, 'What3Words')}
@@ -119,6 +147,7 @@ export default function LocationDetailsView({
             <Text style={styles.copyButtonText}>Copy</Text>
           </TouchableOpacity>
         </View>
+
         <Text style={styles.cardValue} selectable>
           {loading && !w3w ? 'Locating...' : (w3w || '///...')}
         </Text>
@@ -240,6 +269,26 @@ const styles = StyleSheet.create({
   },
   cardTitle: {
     fontSize: 15,
+    fontWeight: '600',
+    color: colors.primaryText,
+    marginLeft: 4,
+  },
+  sourceBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: 'rgba(255, 255, 255, 0.1)',
+    paddingHorizontal: 7,
+    paddingVertical: 3,
+    borderRadius: 10,
+    marginLeft: 8,
+  },
+  sourceDot: {
+    width: 7,
+    height: 7,
+    borderRadius: 3.5,
+  },
+  sourceText: {
+    fontSize: 11,
     fontWeight: '600',
     color: colors.primaryText,
     marginLeft: 4,

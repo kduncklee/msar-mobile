@@ -16,7 +16,11 @@ w3w-data.zip
 w3w-data/
 *.w3w
 *.xcframework
+!modules/w3w-module/ios/Frameworks/
+!modules/w3w-module/ios/Frameworks/**
 *.aar
+!modules/w3w-module/android/libs/
+!modules/w3w-module/android/libs/**
 /ios/
 /android/
 build/

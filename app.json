@@ -57,7 +57,7 @@
           },
           "ios": {
             "useFrameworks": "static",
-            "deploymentTarget": "16.4", // Update withIosDeploymentTarget when changing this
+            "deploymentTarget": "16.4",
             "forceStaticLinking": ["RNFBApp", "RNFBMessaging"],
             // temporary workaround: https://github.com/expo/expo/issues/39607
             "buildReactNativeFromSource": false

@@ -30,7 +30,7 @@ public class W3WModule: Module {
 
     AsyncFunction("convertTo3WA") { (lat: Double, lon: Double) -> String? in
       guard let sdk = self.sdk else {
-        throw Exception(name: "W3WEngineNil", description: "What3Words offline engine is not initialized (w3w-data.zip missing or license invalid)")
+        return nil
       }
 
       let coords = CLLocationCoordinate2D(latitude: lat, longitude: lon)
@@ -40,16 +40,18 @@ public class W3WModule: Module {
         }
       }
       catch {
-        throw Exception(name: "W3WConversionError", description: error.localizedDescription)
+        // Return nil on out-of-bounds or engine lookup error so JS can fallback to online API
+        return nil
       }
       return nil
     }
 
     AsyncFunction("convertToCoordinates") { (words: String) -> [String: Double]? in
       guard let sdk = self.sdk else {
-        throw Exception(name: "W3WEngineNil", description: "What3Words offline engine is not initialized (w3w-data.zip missing or license invalid)")
+        return nil
       }
-      //sometimes the string starts with w3w: or w3w.
+
+      // Sometimes the string starts with w3w: or w3w.
       let cleanWords = words.replacingOccurrences(of: "^(?:///|w3w[./]|w3w:)", with: "", options: [.regularExpression, .caseInsensitive]).trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
       do {
         if let coords = try sdk.convertToCoordinates(words: cleanWords) {
@@ -60,7 +62,8 @@ public class W3WModule: Module {
         }
       }
       catch {
-        throw Exception(name: "W3WConversionError", description: error.localizedDescription)
+        // Return nil on out-of-bounds or engine lookup error so JS can fallback to online API
+        return nil
       }
       return nil
     }

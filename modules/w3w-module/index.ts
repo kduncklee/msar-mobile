@@ -1,6 +1,5 @@
 import * as Sentry from '@sentry/react-native';
 import { requireNativeModule } from 'expo-modules-core';
-import Toast from 'react-native-root-toast';
 
 let NativeW3WModule: any = null;
 try {
@@ -23,7 +22,6 @@ export async function convertTo3WA(lat: number, lon: number): Promise<string | n
   catch (e: any) {
     console.error('[W3W Module] convertTo3WA error:', e);
     Sentry.captureException(e);
-    Toast.show(`What3Words error: ${e.message || 'offline conversion failed'}`, { duration: Toast.durations.SHORT });
     return null;
   }
 }
@@ -40,7 +38,6 @@ export async function convertToCoordinates(words: string): Promise<{ latitude: n
   catch (e: any) {
     console.error('[W3W Module] convertToCoordinates error:', e);
     Sentry.captureException(e);
-    Toast.show(`What3Words error: ${e.message || 'offline conversion failed'}`, { duration: Toast.durations.SHORT });
     return null;
   }
 }
