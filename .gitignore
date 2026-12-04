@@ -17,6 +17,8 @@ w3w-data/
 *.w3w
 *.xcframework
 *.aar
+!modules/w3w-module/android/libs/
+!modules/w3w-module/android/libs/**
 /ios/
 /android/
 build/
