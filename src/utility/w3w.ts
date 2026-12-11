@@ -7,6 +7,14 @@ export interface GeoPoint {
   latitude: number;
   longitude: number;
   w3wWords?: string;
+  w3wSource?: 'local' | 'online' | 'failed';
+}
+
+export interface W3WResult {
+  latitude: number;
+  longitude: number;
+  words: string;
+  source: 'local' | 'online';
 }
 
 function hasValidApiKey(): boolean {
@@ -16,7 +24,7 @@ function hasValidApiKey(): boolean {
 }
 
 /** Convert What3Words 3-word string (e.g. "filled.count.soap", "///filled.count.soap", or "W3w.what.three.words") to coordinates */
-export async function convertW3WToCoordinates(words: string): Promise<{ latitude: number; longitude: number; words: string } | null> {
+export async function convertW3WToCoordinates(words: string): Promise<W3WResult | null> {
   const cleanWords = words.replace(/^(?:\/\/\/|w3w[./]|w3w:)/i, '').trim().toLowerCase();
   if (!cleanWords) {
     return null;
@@ -30,6 +38,7 @@ export async function convertW3WToCoordinates(words: string): Promise<{ latitude
         latitude: res.latitude,
         longitude: res.longitude,
         words: `///${cleanWords}`,
+        source: 'local',
       };
     }
   }
@@ -49,6 +58,7 @@ export async function convertW3WToCoordinates(words: string): Promise<{ latitude
           latitude: data.coordinates.lat,
           longitude: data.coordinates.lng,
           words: `///${cleanWords}`,
+          source: 'online',
         };
       }
     }
@@ -61,7 +71,7 @@ export async function convertW3WToCoordinates(words: string): Promise<{ latitude
 }
 
 /** Convert latitude and longitude to What3Words 3-word address */
-export async function convertCoordinatesToW3W(lat: number, lon: number): Promise<string | null> {
+export async function convertCoordinatesToW3W(lat: number, lon: number): Promise<{ words: string; source: 'local' | 'online' } | null> {
   if (lat === 0 && lon === 0) {
     return null;
   }
@@ -70,7 +80,8 @@ export async function convertCoordinatesToW3W(lat: number, lon: number): Promise
   try {
     const result = await nativeConvertTo3WA(lat, lon);
     if (result) {
-      return result.startsWith('///') ? result : `///${result}`;
+      const formatted = result.startsWith('///') ? result : `///${result}`;
+      return { words: formatted, source: 'local' };
     }
   }
   catch (e) {
@@ -85,7 +96,7 @@ export async function convertCoordinatesToW3W(lat: number, lon: number): Promise
       const data = await response.json();
 
       if (data?.words) {
-        return `///${data.words}`;
+        return { words: `///${data.words}`, source: 'online' };
       }
     }
     catch (error) {

@@ -70,12 +70,13 @@ export default function CoordinateConverterScreen() {
   };
 
   const handleConvertSubmit = async () => {
-    if (!inputText.trim()) {
+    const cleanInput = inputText.replace(/["'()[\]]/g, '').trim();
+    if (!cleanInput) {
       Toast.show('Please enter coordinates or a What3Words address', { duration: Toast.durations.SHORT });
       return;
     }
 
-    const tokens = parseGeoPoints(inputText);
+    const tokens = parseGeoPoints(cleanInput);
     const firstGeoToken = tokens.find(t => t.geoPoint);
 
     if (firstGeoToken?.geoPoint) {
@@ -88,13 +89,21 @@ export default function CoordinateConverterScreen() {
           point.latitude = coords.latitude;
           point.longitude = coords.longitude;
           point.w3wWords = coords.words;
+          point.w3wSource = coords.source;
+        }
+        else {
+          point.w3wSource = 'failed';
         }
       }
       // If GPS -> resolve What3Words address if missing
       else if (!point.w3wWords && point.latitude !== 0 && point.longitude !== 0) {
-        const words = await convertCoordinatesToW3W(point.latitude, point.longitude);
-        if (words) {
-          point.w3wWords = words;
+        const result = await convertCoordinatesToW3W(point.latitude, point.longitude);
+        if (result) {
+          point.w3wWords = result.words;
+          point.w3wSource = result.source;
+        }
+        else {
+          point.w3wSource = 'failed';
         }
       }
 
@@ -118,7 +127,12 @@ export default function CoordinateConverterScreen() {
               placeholder="Enter W3W or GPS coords..."
               placeholderTextColor={colors.grayText}
               value={inputText}
-              onChangeText={setInputText}
+              onChangeText={(text) => {
+                setInputText(text);
+                if (isInitialLocation) {
+                  setIsInitialLocation(false);
+                }
+              }}
               onFocus={handleInputFocus}
               autoCapitalize="none"
               autoCorrect={false}
