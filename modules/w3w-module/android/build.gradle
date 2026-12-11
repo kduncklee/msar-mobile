@@ -1,0 +1,22 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+group = 'org.malibusar.app.w3w'
+version = '1.0.0'
+
+android {
+  namespace "org.malibusar.app.w3w"
+  defaultConfig {
+    versionCode 1
+    versionName "1.0.0"
+  }
+  lintOptions {
+    abortOnError false
+  }
+}
+
+dependencies {
+  compileOnly files('libs/what3words.aar')
+}

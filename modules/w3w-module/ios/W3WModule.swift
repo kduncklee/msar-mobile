@@ -5,6 +5,7 @@ import w3w
 
 public class W3WModule: Module {
   private var sdk: What3Words?
+  private var initError: String?
 
   public func definition() -> ModuleDefinition {
     Name("W3WModule")
@@ -20,17 +21,20 @@ public class W3WModule: Module {
 
       do {
         self.sdk = try What3Words(path: nil)
+        self.initError = nil
         print("[W3WModule] SUCCESS: What3Words offline device engine initialized!")
       }
       catch {
         print("[W3WModule] ERROR initializing What3Words: \(error)")
+        self.initError = "\(error)"
         self.sdk = nil
       }
     }
 
     AsyncFunction("convertTo3WA") { (lat: Double, lon: Double) -> String? in
       guard let sdk = self.sdk else {
-        throw Exception(name: "W3WEngineNil", description: "What3Words offline engine is not initialized (w3w-data.zip missing or license invalid)")
+        let details = self.initError ?? "w3w-data.zip missing or license invalid"
+        throw Exception(name: "W3WEngineNil", description: "What3Words offline engine is not initialized (\(details))")
       }
 
       let coords = CLLocationCoordinate2D(latitude: lat, longitude: lon)
@@ -47,7 +51,8 @@ public class W3WModule: Module {
 
     AsyncFunction("convertToCoordinates") { (words: String) -> [String: Double]? in
       guard let sdk = self.sdk else {
-        throw Exception(name: "W3WEngineNil", description: "What3Words offline engine is not initialized (w3w-data.zip missing or license invalid)")
+        let details = self.initError ?? "w3w-data.zip missing or license invalid"
+        throw Exception(name: "W3WEngineNil", description: "What3Words offline engine is not initialized (\(details))")
       }
       //sometimes the string starts with w3w: or w3w.
       let cleanWords = words.replacingOccurrences(of: "^(?:///|w3w[./]|w3w:)", with: "", options: [.regularExpression, .caseInsensitive]).trimmingCharacters(in: .whitespacesAndNewlines).lowercased()

@@ -11,5 +11,4 @@ Pod::Spec.new do |s|
 
   s.dependency 'ExpoModulesCore'
   s.vendored_frameworks = 'Frameworks/w3w.xcframework'
-  s.resources      = 'Resources/w3w-data.zip'
 end
