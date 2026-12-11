@@ -19,6 +19,8 @@ w3w-data/
 *.aar
 !modules/w3w-module/android/libs/
 !modules/w3w-module/android/libs/**
+!modules/w3w-module/ios/Frameworks/
+!modules/w3w-module/ios/Frameworks/**
 /ios/
 /android/
 build/

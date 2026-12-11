@@ -10,6 +10,7 @@ export default antfu({
     semi: true,
   },
   ignores: [
+    'modules/',
     'packages/',
   ],
 }, {
