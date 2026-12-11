@@ -1,6 +1,6 @@
 import type { GeoPoint } from '@/utility/w3w';
 import colors from '@styles/colors';
-import React, { useState } from 'react';
+import { useState } from 'react';
 import { Linking, StyleSheet, Text } from 'react-native';
 import LocationActionModal from '@/components/modals/LocationActionModal';
 import { parseGeoPoints } from '@/utility/geoTextParser';

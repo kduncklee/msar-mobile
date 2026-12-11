@@ -1,5 +1,4 @@
 import type { GeoPoint } from '@/utility/w3w';
-import React from 'react';
 import LocationDetailsView from '@/components/location/LocationDetailsView';
 import ModalFade from '@/components/modals/common/ModalFade';
 

@@ -2,7 +2,7 @@ import type { GeoPoint } from '@/utility/w3w';
 import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
 import colors from '@styles/colors';
 import * as Clipboard from 'expo-clipboard';
-import React, { useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import Toast from 'react-native-root-toast';
 import { reverseGeocodeCoordinates } from '@/remote/google-maps';
