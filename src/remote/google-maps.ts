@@ -1,5 +1,6 @@
 import type { geocodeAddressResponse } from '@remote/responses';
 import type { location } from '@/types/location';
+import * as Sentry from '@sentry/react-native';
 import { GoogleAPIKey } from '@utility/constants';
 
 const geocodingEndpoint = 'https://maps.googleapis.com/maps/api/geocode/json?address=';
@@ -58,10 +59,13 @@ export async function reverseGeocodeCoordinates(lat: number, lon: number): Promi
     if (data.status === 'OK' && data.results && data.results.length > 0) {
       return data.results[0].formatted_address;
     }
+    console.log('No result for:', lat, lon, 'response: ', data);
+    Sentry.captureMessage('reverseGeocodeCoordinates error', { extra: data });
     return null;
   }
   catch (error) {
     console.log('Reverse geocode error:', error);
+    Sentry.captureException(error);
     return null;
   }
 }
