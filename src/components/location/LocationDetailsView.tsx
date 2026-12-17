@@ -125,9 +125,15 @@ export default function LocationDetailsView({
             <Text style={styles.w3wIcon}>{w3wPrefix}</Text>
             <Text style={styles.cardTitle}>What3Words</Text>
 
-            {(w3wSource === 'local' || w3wSource === 'online') && (
+            {(w3wSource === 'local') && (
               <View style={styles.sourceBadge}>
                 <View style={[styles.sourceDot, { backgroundColor: '#47C39A' }]} />
+              </View>
+            )}
+
+            {(w3wSource === 'online') && (
+              <View style={styles.sourceBadge}>
+                <View style={[styles.sourceDot, { backgroundColor: colors.yellow }]} />
               </View>
             )}
 
