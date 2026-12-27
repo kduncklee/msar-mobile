@@ -6,7 +6,7 @@ import { useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import Toast from 'react-native-root-toast';
 import { reverseGeocodeCoordinates } from '@/remote/google-maps';
-import { formatDDM, formatDecimal, openCalTopo, openMapsApp } from '@/utility/geoHelpers';
+import { formatDDM, formatDecimal, formatUSNG, formatUTM, openCalTopo, openMapsApp } from '@/utility/geoHelpers';
 import { convertCoordinatesToW3W, convertW3WToCoordinates } from '@/utility/w3w';
 
 interface LocationDetailsViewProps {
@@ -107,6 +107,8 @@ export default function LocationDetailsView({
 
   const decimalText = formatDecimal(lat, lon);
   const ddmText = formatDDM(lat, lon);
+  const utmText = formatUTM(lat, lon);
+  const usngText = formatUSNG(lat, lon);
   const w3wPrefix = '///';
 
   const copyToClipboard = async (text: string, label: string) => {
@@ -196,6 +198,46 @@ export default function LocationDetailsView({
         </View>
         <Text style={styles.cardValue} selectable>
           {loading && lat === 0 ? 'Locating...' : ddmText}
+        </Text>
+      </View>
+
+      {/* UTM Coordinates Card */}
+      <View style={styles.card}>
+        <View style={styles.cardHeader}>
+          <View style={styles.cardTitleRow}>
+            <MaterialCommunityIcons name="earth" size={20} color={colors.secondaryYellow} />
+            <Text style={styles.cardTitle}>UTM Coordinates</Text>
+          </View>
+          <TouchableOpacity
+            style={styles.copyButton}
+            onPress={() => copyToClipboard(utmText, 'UTM')}
+          >
+            <MaterialCommunityIcons name="content-copy" size={16} color={colors.primaryText} />
+            <Text style={styles.copyButtonText}>Copy</Text>
+          </TouchableOpacity>
+        </View>
+        <Text style={styles.cardValue} selectable>
+          {loading && lat === 0 ? 'Locating...' : utmText}
+        </Text>
+      </View>
+
+      {/* USNG Coordinates Card */}
+      <View style={styles.card}>
+        <View style={styles.cardHeader}>
+          <View style={styles.cardTitleRow}>
+            <MaterialCommunityIcons name="grid" size={20} color={colors.secondaryYellow} />
+            <Text style={styles.cardTitle}>US National Grid (USNG)</Text>
+          </View>
+          <TouchableOpacity
+            style={styles.copyButton}
+            onPress={() => copyToClipboard(usngText, 'USNG')}
+          >
+            <MaterialCommunityIcons name="content-copy" size={16} color={colors.primaryText} />
+            <Text style={styles.copyButtonText}>Copy</Text>
+          </TouchableOpacity>
+        </View>
+        <Text style={styles.cardValue} selectable>
+          {loading && lat === 0 ? 'Locating...' : usngText}
         </Text>
       </View>
 

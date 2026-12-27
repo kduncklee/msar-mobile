@@ -1,5 +1,7 @@
 import { Linking, Platform } from 'react-native';
 
+export { formatUSNG, formatUTM } from './utmUsng';
+
 /** Check if two date objects match the same day portion */
 export function datePortionEqual(d1: Date, d2: Date): boolean {
   return d1.getFullYear() === d2.getFullYear()
