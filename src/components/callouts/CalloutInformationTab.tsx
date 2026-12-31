@@ -24,7 +24,7 @@ function CalloutInformationTab({ callout }: CalloutInformationTabProps) {
 
   const editDetailsPressed = () => {
     console.log('edit details');
-    router.push({ pathname: 'edit-callout', params: { id: callout.id?.toString() } });
+    router.navigate({ pathname: '/edit-callout', params: { id: callout.id?.toString() } });
   };
 
   return (

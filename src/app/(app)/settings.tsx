@@ -52,7 +52,12 @@ function Page() {
 
   const onRestoreNotificationDefaultsPress = async () => {
     PushNotifications.restoreNotificationDefaults();
-    router.replace('/');
+    if (router.canGoBack()) {
+      router.back();
+    }
+    else {
+      router.replace('/');
+    }
   };
 
   const onSignOutPress = async () => {

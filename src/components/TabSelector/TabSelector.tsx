@@ -11,7 +11,8 @@ interface TabSelectorProps {
 };
 
 function TabSelector({ tabs, selected, onTabChange }: TabSelectorProps) {
-  const [selectedIndex, setSelectedIndex] = useState(selected || 0);
+  const [selectedIndex, setSelectedIndex] = useState(selected ?? 0);
+  const activeIndex = selected ?? selectedIndex;
 
   const tabSelected = (index: number) => {
     setSelectedIndex(index);
@@ -33,7 +34,7 @@ function TabSelector({ tabs, selected, onTabChange }: TabSelectorProps) {
             badgeTextColor = tab.badgeTextColor;
           }
 
-          if (index === selectedIndex) {
+          if (index === activeIndex) {
             textColor = colors.yellow;
             divColor = colors.yellow;
           }

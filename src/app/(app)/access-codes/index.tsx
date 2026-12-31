@@ -13,7 +13,7 @@ export default function AccessCodesMenuPage() {
         <TouchableOpacity
           activeOpacity={0.8}
           style={[elements.capsuleButton, styles.actionButton]}
-          onPress={() => router.push('/access-codes/search')}
+          onPress={() => router.navigate('/access-codes/search')}
         >
           <Text style={styles.buttonText}>Search all Access Codes</Text>
         </TouchableOpacity>
@@ -21,7 +21,7 @@ export default function AccessCodesMenuPage() {
         <TouchableOpacity
           activeOpacity={0.8}
           style={[elements.capsuleButton, styles.actionButton]}
-          onPress={() => router.push('/access-codes/nearby')}
+          onPress={() => router.navigate('/access-codes/nearby')}
         >
           <Text style={styles.buttonText}>Show Nearby Access Codes</Text>
         </TouchableOpacity>
@@ -29,7 +29,7 @@ export default function AccessCodesMenuPage() {
         <TouchableOpacity
           activeOpacity={0.8}
           style={[elements.capsuleButton, styles.actionButton]}
-          onPress={() => router.push('/access-codes/add')}
+          onPress={() => router.navigate('/access-codes/add')}
         >
           <Text style={styles.buttonText}>Add Access Code</Text>
         </TouchableOpacity>

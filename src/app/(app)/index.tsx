@@ -147,7 +147,7 @@ function Page() {
                   ? item.onPress
                   : () => {
                       if (item.url) {
-                        router.push(item.url);
+                        router.navigate(item.url);
                       }
                     }}
                 testID={item.text}

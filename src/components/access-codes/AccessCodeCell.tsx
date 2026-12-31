@@ -54,14 +54,14 @@ function AccessCodeCellComponent({ item, distanceInMiles, onDelete }: AccessCode
   };
 
   const handleEdit = () => {
-    router.push({
+    router.navigate({
       pathname: '/access-codes/edit',
       params: { id: (item.id ?? item.name)?.toString() },
     });
   };
 
   const openNotes = () => {
-    router.push({
+    router.navigate({
       pathname: '/access-codes/accesscodenotes',
       params: {
         id: (item.id ?? item.name)?.toString(),

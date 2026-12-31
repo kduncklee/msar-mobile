@@ -1,6 +1,5 @@
 import type { DisplayedNotification } from '@notifee/react-native';
-
-const DEFAULT_MAX_IDS = 200;
+import { createPersistedIdSet } from './persistedIdSet';
 
 export interface IosNotificationDedupDeps {
   getStoredIds: () => string[];
@@ -9,7 +8,9 @@ export interface IosNotificationDedupDeps {
   maxIds?: number;
 }
 
-export function extractRemoteMessageId(notification: DisplayedNotification['notification'] | undefined): string | undefined {
+export function extractRemoteMessageId(
+  notification?: { remote?: { messageId?: unknown } | null } | null,
+): string | undefined {
   const remote = notification?.remote;
   if (remote && typeof remote === 'object' && typeof remote.messageId === 'string' && remote.messageId.length > 0) {
     return remote.messageId;
@@ -21,78 +22,25 @@ export function createIosNotificationDeduplicator({
   getStoredIds,
   setStoredIds,
   getDisplayedNotifications,
-  maxIds = DEFAULT_MAX_IDS,
+  maxIds,
 }: IosNotificationDedupDeps) {
-  let hydrated = false;
-  const handledIds = new Set<string>();
+  const handledIds = createPersistedIdSet({
+    getStoredIds,
+    setStoredIds,
+    maxIds,
+    label: 'handled iOS message IDs',
+  });
   const inFlightIds = new Set<string>();
 
-  function hydrate() {
-    if (hydrated) {
-      return;
-    }
-    hydrated = true;
-    try {
-      for (const id of getStoredIds()) {
-        if (typeof id === 'string' && id.length > 0) {
-          handledIds.add(id);
-        }
-      }
-      trimHandledIds();
-    }
-    catch (error) {
-      console.log('[PUSH] Failed to hydrate handled iOS message IDs:', error);
-    }
-  }
-
-  function trimHandledIds() {
-    while (handledIds.size > maxIds) {
-      const oldest = handledIds.values().next().value;
-      if (oldest === undefined) {
-        break;
-      }
-      handledIds.delete(oldest);
-    }
-  }
-
-  function persist() {
-    try {
-      setStoredIds(Array.from(handledIds));
-    }
-    catch (error) {
-      console.log('[PUSH] Failed to persist handled iOS message IDs:', error);
-    }
-  }
-
   function markHandled(messageId?: string | null) {
-    if (!messageId) {
-      return;
-    }
-    hydrate();
-    if (handledIds.has(messageId)) {
-      return;
-    }
     handledIds.add(messageId);
-    trimHandledIds();
-    persist();
   }
 
   async function recordDisplayedRemoteNotifications() {
-    hydrate();
+    handledIds.hydrate();
     try {
       const displayed = await getDisplayedNotifications();
-      let added = false;
-      for (const item of displayed) {
-        const messageId = extractRemoteMessageId(item.notification);
-        if (messageId && !handledIds.has(messageId)) {
-          handledIds.add(messageId);
-          added = true;
-        }
-      }
-      if (added) {
-        trimHandledIds();
-        persist();
-      }
+      handledIds.addMany(displayed.map(item => extractRemoteMessageId(item.notification)));
     }
     catch (error) {
       // Fail open: never block notifications if querying Notification Center fails.
@@ -105,7 +53,6 @@ export function createIosNotificationDeduplicator({
     if (!messageId) {
       return true;
     }
-    hydrate();
     if (handledIds.has(messageId) || inFlightIds.has(messageId)) {
       return false;
     }
@@ -116,7 +63,7 @@ export function createIosNotificationDeduplicator({
       if (handledIds.has(messageId)) {
         return false;
       }
-      markHandled(messageId);
+      handledIds.add(messageId);
       return true;
     }
     finally {

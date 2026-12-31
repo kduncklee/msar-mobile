@@ -19,7 +19,7 @@ import { useAppForm } from '@/hooks/form';
 import useStatusBarColor from '@/hooks/useStatusBarColor';
 import { useEditingLocation } from '@/storage/mmkv';
 import { locationToShortString, locationToString } from '@/types/location';
-import { handleBackPressed, useBackHandler } from '@/utility/backHandler';
+import { useBackHandler } from '@/utility/backHandler';
 
 function Page() {
   const markerRef = useRef<MapMarker>(null);
@@ -45,7 +45,7 @@ function Page() {
     },
   });
   const addressText = useStore(form.store, state => state.values.address);
-  useBackHandler(locationChanged);
+  const allowNavigation = useBackHandler(locationChanged);
   useStatusBarColor();
 
   useEffect(() => {
@@ -64,10 +64,6 @@ function Page() {
       longitudeDelta: 0.2,
     });
   }
-
-  const backPressed = () => {
-    handleBackPressed(locationChanged);
-  };
 
   const onMapLongPress = (event: LongPressEvent) => {
     if (markerRef.current != null) {
@@ -91,6 +87,7 @@ function Page() {
     setEditingLocation(currentLocation);
 
     if (currentLocation?.coordinates != null) {
+      allowNavigation();
       router.back();
     }
   };
@@ -184,7 +181,7 @@ function Page() {
     <>
       <KeyboardAvoidingCustomView>
         <SafeAreaView style={styles.container}>
-          <Header title="Select Location" backButton onBackPressed={backPressed} />
+          <Header title="Select Location" backButton />
           <View style={styles.contentContainer}>
             <MapView
               style={styles.map}

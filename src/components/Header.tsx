@@ -4,6 +4,7 @@ import colors from '@styles/colors';
 import { elements } from '@styles/elements';
 import { getConditionalTimeString } from '@utility/dateHelper';
 import { router, useFocusEffect } from 'expo-router';
+import { useCallback } from 'react';
 import { BackHandler, Image, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 
 interface HeaderProps {
@@ -17,17 +18,16 @@ interface HeaderProps {
 };
 
 function Header({ title, background, backButton = false, onBackPressed, rightButtonIcon, onRightPressed, timestamp = undefined }: HeaderProps) {
-  useFocusEffect(() => {
-    // console.log('added back handler: ' + pathname)
-    // eslint-disable-next-line react-web-api/no-leaked-event-listener
-    const backHandler = BackHandler.addEventListener('hardwareBackPress', handleBackButton);
-    return () => backHandler.remove();
-  });
-
-  const handleBackButton = () => {
-    // Prevent default behavior of the back button
-    return !backButton;
-  };
+  useFocusEffect(
+    useCallback(() => {
+      if (backButton) {
+        return;
+      }
+      // Prevent default behavior of the hardware back button when back is disabled.
+      const backHandler = BackHandler.addEventListener('hardwareBackPress', () => true);
+      return () => backHandler.remove();
+    }, [backButton]),
+  );
 
   const backPressed = () => {
     if (onBackPressed) {

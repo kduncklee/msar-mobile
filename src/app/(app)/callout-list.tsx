@@ -64,15 +64,15 @@ function Page() {
   };
 
   const createCallout = () => {
-    router.push({ pathname: 'edit-callout', params: {} });
+    router.navigate({ pathname: '/edit-callout', params: {} });
   };
 
   const viewCallout = (calloutSummary: calloutSummary) => {
-    router.push({ pathname: 'view-callout', params: { id: calloutSummary.id, title: calloutSummary.title } });
+    router.navigate({ pathname: '/view-callout', params: { id: calloutSummary.id, title: calloutSummary.title } });
   };
 
   const settingsPressed = () => {
-    router.push('/settings');
+    router.navigate('/settings');
     console.log('settings');
   };
 

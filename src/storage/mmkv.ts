@@ -158,8 +158,8 @@ export function storeBadgeCount(value: number) {
   sharedStorage.set('badgeCount', value);
 }
 
-export function getHandledIosMessageIds(): string[] {
-  const json = sharedStorage.getString('handledIosMessageIds');
+function getSharedStringArray(key: string): string[] {
+  const json = sharedStorage.getString(key);
   if (!json)
     return [];
   try {
@@ -171,8 +171,24 @@ export function getHandledIosMessageIds(): string[] {
   }
 }
 
+function storeSharedStringArray(key: string, values: string[]) {
+  sharedStorage.set(key, JSON.stringify(values));
+}
+
+export function getHandledIosMessageIds(): string[] {
+  return getSharedStringArray('handledIosMessageIds');
+}
+
 export function storeHandledIosMessageIds(ids: string[]) {
-  sharedStorage.set('handledIosMessageIds', JSON.stringify(ids));
+  storeSharedStringArray('handledIosMessageIds', ids);
+}
+
+export function getHandledNotificationRedirectIds(): string[] {
+  return getSharedStringArray('handledNotificationRedirectIds');
+}
+
+export function storeHandledNotificationRedirectIds(ids: string[]) {
+  storeSharedStringArray('handledNotificationRedirectIds', ids);
 }
 
 export async function migrateSharedStorage() {

@@ -1,28 +1,57 @@
+import type { Event } from '@notifee/react-native';
 import type { AppStateStatus } from 'react-native';
 import { playNotificationSound } from '@modules/notification-sound-player';
 import notifee, { EventType } from '@notifee/react-native';
 import messaging from '@react-native-firebase/messaging';
 import * as Sentry from '@sentry/react-native';
-import { getCriticalAlertsVolume, getCriticalForChannel, getHandledIosMessageIds, getIsSnoozing, getSoundForChannel, getSoundOverride, storeBadgeCount, storeCriticalAlertsVolume, storeCriticalForChannel, storeHandledIosMessageIds, storeSoundForChannel } from '@storage/mmkv';
-import msarEventEmitter from '@utility/msarEventEmitter';
+import { getCriticalAlertsVolume, getCriticalForChannel, getHandledIosMessageIds, getHandledNotificationRedirectIds, getIsSnoozing, getSoundForChannel, getSoundOverride, storeBadgeCount, storeCriticalAlertsVolume, storeCriticalForChannel, storeHandledIosMessageIds, storeHandledNotificationRedirectIds, storeSoundForChannel } from '@storage/mmkv';
 import { queryClient } from '@utility/reactQuery';
 import { Asset } from 'expo-asset';
 import * as Notifications from 'expo-notifications';
-import { router } from 'expo-router';
+import { router, useNavigationContainerRef } from 'expo-router';
 import { useEffect } from 'react';
 import { AppState, Platform } from 'react-native';
 import useAuth from '@/hooks/useAuth';
 import { Api } from '@/remote/api';
-import { prefetchCalloutListQuery, prefetchCalloutLogQuery, prefetchCalloutQuery, prefetchChatLogQuery } from '@/remote/query';
+import { calloutLogQueryKey, calloutQueryKey, prefetchCalloutListQuery, prefetchCalloutLogQuery, prefetchCalloutQuery, prefetchChatLogQuery } from '@/remote/query';
 import { getCredentials, getServer } from '@/storage/storage';
 import { activeTabStatusQuery } from '@/types/calloutSummary';
+import { confirmDiscardUnsavedChanges } from './backHandler';
 import { createIosNotificationDeduplicator, extractRemoteMessageId } from './iosNotificationDedup';
+import { buildNotificationNavigationTarget, createNotificationNavigationController, extractActiveStackRouteNames } from './notificationNavigation';
 import { updatePushToken } from './pushNotificationToken';
 
 const iosNotificationDedup = createIosNotificationDeduplicator({
   getStoredIds: getHandledIosMessageIds,
   setStoredIds: storeHandledIosMessageIds,
   getDisplayedNotifications: () => notifee.getDisplayedNotifications(),
+});
+
+let getActiveStackRouteNames: () => string[] | undefined = () => undefined;
+
+const notificationNavigation = createNotificationNavigationController({
+  navigate: target => router.navigate(target),
+  push: target => router.push(target),
+  dismissAll: () => router.dismissAll(),
+  canDismiss: () => router.canDismiss(),
+  getStackRouteNames: () => getActiveStackRouteNames(),
+  confirmDismiss: confirmDiscardUnsavedChanges,
+  onRefreshTarget: (target) => {
+    if (target.pathname === '/view-callout' || target.pathname === '/callout-list') {
+      queryClient.invalidateQueries({ queryKey: ['callouts'] });
+      const idInt = target.calloutId ? Number.parseInt(target.calloutId, 10) : Number.NaN;
+      if (!Number.isNaN(idInt)) {
+        queryClient.invalidateQueries({ queryKey: calloutQueryKey(idInt) });
+        queryClient.invalidateQueries({ queryKey: calloutLogQueryKey(idInt) });
+      }
+    }
+    else if (target.pathname === '/chat') {
+      queryClient.invalidateQueries({ queryKey: ['chat'] });
+    }
+  },
+  getStoredIds: getHandledNotificationRedirectIds,
+  setStoredIds: storeHandledNotificationRedirectIds,
+  onError: error => Sentry.captureException(error),
 });
 
 const NO_NOTIFICATION = 'none';
@@ -342,41 +371,41 @@ function checkNotificationDefaults() {
 }
 
 function prefetch(api: Api, notification) {
-  const url = notification.data?.url;
-  const id = notification.data?.id;
+  const target = buildNotificationNavigationTarget(notification);
   console.log('prefetch', api);
-  if (url) {
-    if (url === 'view-callout') {
-      prefetchCalloutQuery(queryClient, api, id);
-      prefetchCalloutLogQuery(queryClient, api, id);
-      prefetchCalloutListQuery(queryClient, api, activeTabStatusQuery);
+  if (!target) {
+    return;
+  }
+  if (target.pathname === '/view-callout' || target.pathname === '/callout-list') {
+    if (target.calloutId) {
+      const idInt = Number.parseInt(target.calloutId, 10);
+      prefetchCalloutQuery(queryClient, api, target.calloutId);
+      prefetchCalloutLogQuery(queryClient, api, idInt);
     }
-    else if (url === 'chat') {
-      prefetchChatLogQuery(queryClient, api);
-    }
+    prefetchCalloutListQuery(queryClient, api, activeTabStatusQuery);
+  }
+  else if (target.pathname === '/chat') {
+    prefetchChatLogQuery(queryClient, api);
   }
 }
 
-function doRedirect(notification) {
-  const url = notification.data?.url;
-  if (url) {
-    console.log('redirect', url);
-    if (url === 'view-callout') {
-      router.push({
-        pathname: 'view-callout',
-        params: { id: notification.data?.id, type: notification.data?.type },
-      });
-      msarEventEmitter.emit('refreshCallout', {});
-    }
-    else {
-      router.push({ pathname: url });
-    }
+async function handleNotifeeEvent({ type, detail }: Event) {
+  const { notification } = detail;
+  if (Platform.OS === 'ios') {
+    iosNotificationDedup.markHandled(extractRemoteMessageId(notification));
   }
-  return null;
+  if (type === EventType.DISMISSED) {
+    console.log('User dismissed notification', notification);
+  }
+  else if (type === EventType.PRESS) {
+    console.log('User pressed notification', notification);
+    notificationNavigation.handleNotification(notification);
+  }
 }
 
 export function setupPushNotificationsBackground() {
   console.log('setupPushNotificationsBackground');
+  notifee.onBackgroundEvent(handleNotifeeEvent);
   try {
     messaging().setBackgroundMessageHandler(async (remoteMessage) => {
       console.log('Message handled in the background!', remoteMessage);
@@ -401,33 +430,47 @@ export function setupPushNotificationsBackground() {
   }
 }
 
-async function doInitialRedirect() {
-  const initialNotification = await notifee.getInitialNotification();
+async function doInitialRedirect(isCancelled?: () => boolean) {
+  try {
+    const initialNotification = await notifee.getInitialNotification();
 
-  if (initialNotification) {
-    if (Platform.OS === 'ios') {
-      iosNotificationDedup.markHandled(extractRemoteMessageId(initialNotification.notification));
+    if (initialNotification) {
+      if (Platform.OS === 'ios') {
+        iosNotificationDedup.markHandled(extractRemoteMessageId(initialNotification.notification));
+      }
+      if (isCancelled?.()) {
+        return;
+      }
+      console.log('Notification caused application to open', initialNotification.notification);
+      console.log('Press action used to open the app', initialNotification.pressAction);
+      notificationNavigation.handleNotification(initialNotification.notification);
     }
-    console.log('Notification caused application to open', initialNotification.notification);
-    console.log('Press action used to open the app', initialNotification.pressAction);
-    doRedirect(initialNotification.notification);
+  }
+  catch (error: any) {
+    console.log('[PUSH] notifee.getInitialNotification skipped:', error?.message ?? error);
+    Sentry.captureException(error);
+  }
+
+  try {
+    const initialRemoteMessage = await messaging().getInitialNotification();
+    if (initialRemoteMessage) {
+      if (Platform.OS === 'ios') {
+        iosNotificationDedup.markHandled(initialRemoteMessage.messageId);
+      }
+      if (isCancelled?.()) {
+        return;
+      }
+      console.log('Remote notification caused application to open', initialRemoteMessage);
+      notificationNavigation.handleNotification(initialRemoteMessage);
+    }
+  }
+  catch (error: any) {
+    console.log('[PUSH] messaging().getInitialNotification skipped:', error?.message ?? error);
+    Sentry.captureException(error);
   }
 }
 
 export function usePushNotificationsOuter() {
-  const notifeeOnEvent = async ({ type, detail }) => {
-    const { notification } = detail;
-    switch (type) {
-      case EventType.DISMISSED:
-        console.log('User dismissed notification', notification);
-        break;
-      case EventType.PRESS:
-        console.log('User pressed notification', notification);
-        doRedirect(notification);
-        break;
-    }
-  };
-
   useEffect(() => {
     console.log('usePushNotifications useEffect');
     async function clearBadgeCount() {
@@ -468,7 +511,7 @@ export function usePushNotificationsOuter() {
         if (Platform.OS === 'ios') {
           iosNotificationDedup.markHandled(remoteMessage.messageId);
         }
-        doRedirect(remoteMessage);
+        notificationNavigation.handleNotification(remoteMessage);
       });
     }
     catch (error: any) {
@@ -477,8 +520,7 @@ export function usePushNotificationsOuter() {
     }
 
     const notifeeOnForegroundUnsubscribe
-      = notifee.onForegroundEvent(notifeeOnEvent);
-    notifee.onBackgroundEvent(notifeeOnEvent);
+      = notifee.onForegroundEvent(handleNotifeeEvent);
 
     // eslint-disable-next-line react-web-api/no-leaked-event-listener
     const appStateSubscription = AppState.addEventListener('change', onAppStateChange);
@@ -498,11 +540,44 @@ export function usePushNotificationsOuter() {
 export function usePushNotificationsInner() {
   const { token, api } = useAuth();
   const signedIn = !!token;
+  const navigationRef = useNavigationContainerRef();
 
   useEffect(() => {
-    if (signedIn) {
-      doInitialRedirect();
+    getActiveStackRouteNames = () => {
+      if (!navigationRef.isReady()) {
+        return undefined;
+      }
+      return extractActiveStackRouteNames(navigationRef.getRootState());
+    };
+    return () => {
+      getActiveStackRouteNames = () => undefined;
+    };
+  }, [navigationRef]);
+
+  useEffect(() => {
+    if (!signedIn) {
+      notificationNavigation.setReady(false);
+      return;
     }
+
+    let cancelled = false;
+    const isCancelled = () => cancelled;
+
+    notificationNavigation.setReady(true);
+    doInitialRedirect(isCancelled);
+
+    // eslint-disable-next-line react-web-api/no-leaked-event-listener
+    const appStateSubscription = AppState.addEventListener('change', (status: AppStateStatus) => {
+      if (status === 'active') {
+        doInitialRedirect(isCancelled);
+      }
+    });
+
+    return () => {
+      cancelled = true;
+      notificationNavigation.setReady(false);
+      appStateSubscription.remove();
+    };
   }, [signedIn]);
 
   useEffect(() => {

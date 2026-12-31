@@ -14,7 +14,7 @@ import { useMutation, useMutationState, useQueryClient } from '@tanstack/react-q
 import msarEventEmitter from '@utility/msarEventEmitter';
 import CalloutFileTab from 'components/callouts/CalloutFileTab';
 import { useLocalSearchParams } from 'expo-router';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { ScrollView, StatusBar, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import Toast from 'react-native-root-toast';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -36,20 +36,19 @@ function badgeString(badge?: number) {
 }
 
 function Page() {
-  const { id, title, type } = useLocalSearchParams<{ id: string; title: string; type?: string }>();
+  const { id, title, type, notifKey } = useLocalSearchParams<{ id: string; title?: string; type?: string; notifKey?: string }>();
   const { api } = useAuth();
   const calloutResponseMap = useCalloutResponsesAvailableMap();
   const scrollViewRef = useRef(null);
 
-  const [modalVisible, setModalVisible] = useState(false);
-  let defaultTab: number = CalloutTabs.INFO;
-  if (type != null) {
-    if (type === 'log') {
-      defaultTab = CalloutTabs.LOG;
-    }
-  }
-  const [currentTab, setCurrentTab] = useState(defaultTab);
-  const [logMessageText, setLogMessageText] = useState('');
+  const defaultTab: number = type === 'log' ? CalloutTabs.LOG : CalloutTabs.INFO;
+  const tabNavigationKey = `${id ?? ''}:${type ?? ''}:${notifKey ?? ''}`;
+  const [tabSelection, setTabSelection] = useState({ key: tabNavigationKey, tab: defaultTab });
+  const currentTab = tabSelection.key === tabNavigationKey ? tabSelection.tab : defaultTab;
+  const [modalState, setModalState] = useState({ id, visible: false });
+  const modalVisible = modalState.id === id ? modalState.visible : false;
+  const [draftLogMessage, setDraftLogMessage] = useState({ id, text: '' });
+  const logMessageText = draftLogMessage.id === id ? draftLogMessage.text : '';
 
   const idInt: number = Number.parseInt(id);
 
@@ -81,7 +80,7 @@ function Page() {
   const calloutLogMutation = useCalloutLogMutation(idInt);
 
   const callout = calloutQuery.data;
-  const headerTitle = callout ? callout.title : title;
+  const headerTitle = callout ? callout.title : (title ?? '');
   const logBadge = badgeString(callout?.log_count);
   const fileBadge = badgeString(callout?.files?.length);
   const personnelBadge = calloutResponseBadge(callout, calloutResponseMap);
@@ -120,34 +119,32 @@ function Page() {
     StatusBar.setBarStyle('light-content');
   }, []);
 
+  const refreshCallout = useCallback(() => {
+    console.log('refreshCallout');
+    queryClient.invalidateQueries({ queryKey: calloutQueryKey(idInt) });
+    queryClient.invalidateQueries({ queryKey: calloutLogQueryKey(idInt) });
+  }, [idInt, queryClient]);
+
   useEffect(() => {
+    const refreshReceived = (_data: unknown) => {
+      refreshCallout();
+    };
     msarEventEmitter.on('refreshCallout', refreshReceived);
 
     return () => {
       msarEventEmitter.off('refreshCallout', refreshReceived);
     };
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  const refreshCallout = () => {
-    console.log('refreshCallout');
-    queryClient.invalidateQueries({ queryKey: calloutQueryKey(idInt) });
-    queryClient.invalidateQueries({ queryKey: calloutLogQueryKey(idInt) });
-  };
-
-  const refreshReceived = (_data) => {
-    refreshCallout();
-  };
+  }, [refreshCallout]);
 
   const tabChanged = (index: number) => {
-    setCurrentTab(index);
+    setTabSelection({ key: tabNavigationKey, tab: index });
     refreshCallout();
   };
 
   const responseSelected = (response: string) => {
     console.log('selected response', response);
     submitCalloutResponse(response);
-    setModalVisible(false);
+    setModalState({ id, visible: false });
   };
 
   const submitCalloutResponse = async (responseString: string) => {
@@ -161,7 +158,7 @@ function Page() {
   };
 
   const onLogMessageTextChanged = (text: string) => {
-    setLogMessageText(text);
+    setDraftLogMessage({ id, text });
   };
 
   const submitLogMessage = async () => {
@@ -172,7 +169,7 @@ function Page() {
       },
 
     });
-    setLogMessageText('');
+    setDraftLogMessage({ id, text: '' });
   };
 
   return (
@@ -188,6 +185,7 @@ function Page() {
                   {currentTab === CalloutTabs.INFO
                     && (
                       <ScrollView
+                        key={`info-${idInt}`}
                         ref={scrollViewRef}
                         style={styles.scrollView}
                       >
@@ -199,15 +197,17 @@ function Page() {
                   {currentTab === CalloutTabs.LOG
                     && (
                       <CalloutLogTab
+                        key={`log-${idInt}`}
                         id={idInt}
                         useInfiniteQueryFn={useCalloutLogInfiniteQuery}
                       />
                     )}
                   {currentTab === CalloutTabs.FILES
-                    && <CalloutFileTab callout={callout} />}
+                    && <CalloutFileTab key={`files-${idInt}`} callout={callout} />}
                   {currentTab === CalloutTabs.PERSONNEL
                     && (
                       <ScrollView
+                        key={`personnel-${idInt}`}
                         ref={scrollViewRef}
                         style={styles.scrollView}
                       >
@@ -219,7 +219,7 @@ function Page() {
                       <TouchableOpacity
                         activeOpacity={0.8}
                         style={[elements.capsuleButton, styles.respondCalloutButton]}
-                        onPress={() => setModalVisible(true)}
+                        onPress={() => setModalState({ id, visible: true })}
                       >
                         <Text style={[elements.whiteButtonText, { fontSize: 18 }]}>{ respondButtonText }</Text>
                       </TouchableOpacity>
@@ -240,7 +240,7 @@ function Page() {
       <CalloutRespondModal
         modalVisible={modalVisible}
         onSelect={responseSelected}
-        onCancel={() => setModalVisible(false)}
+        onCancel={() => setModalState({ id, visible: false })}
       />
     </>
   );

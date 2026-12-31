@@ -21,7 +21,7 @@ import { useCalloutQuery, useNotificationsAvailableQuery, useOperationTypesAvail
 import { useEditingLocation } from '@/storage/mmkv';
 import { calloutStatus } from '@/types/enums';
 import { locationToString } from '@/types/location';
-import { handleBackPressed, useBackHandler } from '@/utility/backHandler';
+import { useBackHandler } from '@/utility/backHandler';
 import { labelValueItem } from '@/utility/reactForm';
 
 function Page() {
@@ -102,13 +102,11 @@ function Page() {
     },
   });
   const ten22 = useStore(form.store, state => state.values.ten22);
+  const isFormDirty = useStore(form.store, state => state.isDirty);
 
   const locationChanged = !!(editingLocation && (JSON.stringify(existingData?.location) !== JSON.stringify(editingLocation)));
-  const calloutChanged = form.state.isDirty || locationChanged;
-  useBackHandler(calloutChanged);
-  const backPressed = () => {
-    handleBackPressed(calloutChanged);
-  };
+  const calloutChanged = isFormDirty || locationChanged;
+  const allowNavigation = useBackHandler(calloutChanged);
 
   let headerTitle: string = 'Create Callout';
   if (id && typeof id === 'string') {
@@ -241,7 +239,8 @@ function Page() {
       onSuccess: (data, _variables, _context) => {
         console.log(data);
         msarEventEmitter.emit('refreshCallout', {});
-        router.replace({ pathname: 'view-callout', params: { id: data.id.toString(), title: data.title } });
+        allowNavigation();
+        router.replace({ pathname: '/view-callout', params: { id: data.id.toString(), title: data.title } });
       },
       onError: (error, _variables, _context) => {
         Sentry.captureException(error);
@@ -267,10 +266,16 @@ function Page() {
         onSuccess: (data, _variables, _context) => {
           console.log(data);
           msarEventEmitter.emit('refreshCallout', {});
-          router.replace({
-            pathname: 'view-callout',
-            params: { id: data.id.toString(), title: data.title },
-          });
+          allowNavigation();
+          if (router.canGoBack()) {
+            router.back();
+          }
+          else {
+            router.replace({
+              pathname: '/view-callout',
+              params: { id: data.id.toString(), title: data.title },
+            });
+          }
         },
         onError: (error, _variables, _context) => {
           Sentry.captureException(error);
@@ -299,13 +304,13 @@ function Page() {
   };
 
   const locationButtonPressed = () => {
-    router.push({ pathname: 'edit-location' });
+    router.navigate({ pathname: '/edit-location' });
   };
 
   return (
     <>
       <SafeAreaView style={styles.container}>
-        <Header title={headerTitle} backButton onBackPressed={backPressed} timestamp={new Date()} />
+        <Header title={headerTitle} backButton timestamp={new Date()} />
         <KeyboardAvoidingCustomView>
           <ScrollView style={styles.scrollView}>
             <form.AppField
