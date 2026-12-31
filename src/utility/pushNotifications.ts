@@ -1,7 +1,7 @@
 import type { Event } from '@notifee/react-native';
 import type { AppStateStatus } from 'react-native';
 import { playNotificationSound } from '@modules/notification-sound-player';
-import notifee, { EventType } from '@notifee/react-native';
+import notifee, { AuthorizationStatus, EventType, IOSNotificationSetting } from '@notifee/react-native';
 import messaging from '@react-native-firebase/messaging';
 import * as Sentry from '@sentry/react-native';
 import { getCriticalAlertsVolume, getCriticalForChannel, getHandledIosMessageIds, getHandledNotificationRedirectIds, getIsSnoozing, getSoundForChannel, getSoundOverride, storeBadgeCount, storeCriticalAlertsVolume, storeCriticalForChannel, storeHandledIosMessageIds, storeHandledNotificationRedirectIds, storeSoundForChannel } from '@storage/mmkv';
@@ -125,7 +125,7 @@ async function checkApplicationPermission() {
     announcement: true,
   });
 
-  if (settings.authorizationStatus) {
+  if (settings.authorizationStatus >= AuthorizationStatus.AUTHORIZED) {
     console.log('User has notification permissions enabled');
   }
   else {
@@ -265,7 +265,17 @@ async function displayNotification(remoteMessage) {
     android_channel = SILENT;
   }
   console.log('display', remoteMessage.data?.body, critical, ios_critical, channel, sound, android_channel);
-  notifee.displayNotification({
+  try {
+    const settings = await notifee.getNotificationSettings();
+    if (settings.authorizationStatus < AuthorizationStatus.AUTHORIZED) {
+      console.log('Skipping notification: not authorized');
+      return;
+    }
+  }
+  catch (error) {
+    console.log('Failed to check notification settings:', error);
+  }
+  await notifee.displayNotification({
     title: remoteMessage.data?.title,
     body: remoteMessage.data?.body,
     data: remoteMessage.data,
@@ -278,6 +288,9 @@ async function displayNotification(remoteMessage) {
       interruptionLevel: 'timeSensitive',
       ...(ios_critical),
     },
+  }).catch((error) => {
+    console.log('Failed to display notification:', error);
+    Sentry.captureException(error);
   });
   if (android_override) {
     playOverrideSound(sound);
@@ -410,7 +423,7 @@ export function setupPushNotificationsBackground() {
     messaging().setBackgroundMessageHandler(async (remoteMessage) => {
       console.log('Message handled in the background!', remoteMessage);
       if (Platform.OS !== 'ios') { // iOS handled in Notification Service Extenstion
-        displayNotification(remoteMessage);
+        await displayNotification(remoteMessage);
       }
       else {
         iosNotificationDedup.markHandled(remoteMessage.messageId);
@@ -470,6 +483,21 @@ async function doInitialRedirect(isCancelled?: () => boolean) {
   }
 }
 
+async function clearIosBadgeCount() {
+  try {
+    const settings = await notifee.getNotificationSettings();
+    if (settings.authorizationStatus < AuthorizationStatus.AUTHORIZED || settings.ios.badge !== IOSNotificationSetting.ENABLED) {
+      return;
+    }
+    await notifee.setBadgeCount(0);
+    console.log('Badge count removed');
+  }
+  catch (error) {
+    console.log('Failed to clear badge count:', error);
+    Sentry.captureException(error);
+  }
+}
+
 export function usePushNotificationsOuter() {
   useEffect(() => {
     console.log('usePushNotifications useEffect');
@@ -478,13 +506,8 @@ export function usePushNotificationsOuter() {
         // Snapshot already-delivered remote notifications before clearing the badge,
         // since zeroing the badge can clear Notification Center on iOS.
         await iosNotificationDedup.recordDisplayedRemoteNotifications();
-        notifee.setBadgeCount(0)
-          .then(() => console.log('Badge count removed'))
-          .catch((error) => {
-            console.log('Failed to clear badge count:', error);
-            Sentry.captureException(error);
-          });
         storeBadgeCount(0); // Shared state with NSE.
+        await clearIosBadgeCount();
       }
     }
 
@@ -602,10 +625,7 @@ export function usePushNotificationsInner() {
             // Reset it while active (after checking Notification Center, before displaying).
             if (AppState.currentState === 'active') {
               storeBadgeCount(0);
-              notifee.setBadgeCount(0).catch((error) => {
-                console.log('Failed to clear badge count:', error);
-                Sentry.captureException(error);
-              });
+              await clearIosBadgeCount();
             }
             if (shouldDisplay) {
               displayNotification(remoteMessage);
