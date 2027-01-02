@@ -7,7 +7,7 @@ import {
 } from '@marceloterreiro/flash-calendar';
 import { uppercaseFirstLetter } from '@marceloterreiro/flash-calendar/src/helpers/strings';
 import { memo } from 'react';
-import { Text } from 'react-native';
+import { Platform, StyleSheet, Text } from 'react-native';
 import { CustomCalendarButton } from '@/components/calendar/CustomCalendarButton';
 import { CustomCalendarItemDay } from './CustomCalendarItemDay';
 
@@ -42,11 +42,16 @@ export const CustomCalendar = memo(
         <Calendar.HStack
           alignItems="center"
           justifyContent="space-around"
+          spacing={8}
           style={theme?.rowMonth?.container}
           width="100%"
         >
           <CustomCalendarButton onPress={onPreviousMonthPress}>{'<<'}</CustomCalendarButton>
-          <Text style={theme?.rowMonth?.content}>
+          <Text
+            style={[styles.monthText, theme?.rowMonth?.content]}
+            numberOfLines={Platform.OS === 'ios' ? 1 : undefined}
+            adjustsFontSizeToFit
+          >
             {uppercaseFirstLetter(calendarRowMonth)}
           </Text>
           <CustomCalendarButton onPress={onNextMonthPress}>{'>>'}</CustomCalendarButton>
@@ -107,5 +112,13 @@ export const CustomCalendar = memo(
     );
   },
 );
+
+const styles = StyleSheet.create({
+  monthText: {
+    flexShrink: 1,
+    minWidth: 0,
+    textAlign: 'center',
+  },
+});
 
 export default CustomCalendar;

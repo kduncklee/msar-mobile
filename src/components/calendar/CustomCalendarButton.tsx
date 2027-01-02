@@ -13,7 +13,13 @@ export const CustomCalendarButton = memo(
             : 'rgba(255, 255, 255, 0.1)',
         })}
       >
-        <Text style={styles.buttonContent}>{children}</Text>
+        <Text
+          style={styles.buttonContent}
+          maxFontSizeMultiplier={2}
+          numberOfLines={1}
+        >
+          {children}
+        </Text>
       </Pressable>
     );
   },
@@ -27,6 +33,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     flexDirection: 'row',
+    flexShrink: 0,
   },
   buttonContent: {
     color: 'rgba(255, 255, 255, 0.9)',
